@@ -1,0 +1,21 @@
+services:
+  opencodexproxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: opencodexproxy
+    ports:
+      - "6795:8000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./opencodexproxy/src
+          target: /app/opencodexproxy/src
+        - action: rebuild
+          path: ./opencodexproxy/pyproject.toml
+        - action: rebuild
+          path: ./opencodexproxy/uv.lock
+    restart: unless-stopped
