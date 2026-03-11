@@ -48,6 +48,9 @@ class OAuthClient:
             "state": state,
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
+            "id_token_add_organizations": "true",
+            "codex_cli_simplified_flow": "true",
+            "originator": "opencodexproxy",
         }
         return f"{oauth_config.authorization_endpoint}?{urlencode(query)}"
 
@@ -98,10 +101,11 @@ class OAuthClient:
             return access_token
 
         token_data = await self._refresh_tokens(refresh_token)
+        next_refresh_token = token_data.refresh_token or refresh_token
         self._store.set_oauth_tokens(
             access_token=token_data.access_token,
             token_type=token_data.token_type,
-            refresh_token=token_data.refresh_token,
+            refresh_token=next_refresh_token,
             expires_in=token_data.expires_in,
         )
         return token_data.access_token
@@ -148,7 +152,8 @@ def _default_scope() -> str:
 
 
 def _resolve_redirect_uri(redirect_uri: str | None) -> str:
-    resolved = (redirect_uri or os.getenv("OAUTH_REDIRECT_URI", "")).strip()
+    configured_redirect_uri = get_session_data_store().get_oauth_config().redirect_uri
+    resolved = (redirect_uri or os.getenv("OAUTH_REDIRECT_URI", configured_redirect_uri)).strip()
     if not resolved:
         raise HTTPException(
             status_code=400,

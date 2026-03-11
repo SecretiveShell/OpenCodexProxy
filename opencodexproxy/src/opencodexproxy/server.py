@@ -12,6 +12,7 @@ app = FastAPI(
 
 app.include_router(proxy_router, prefix="/v1")
 app.include_router(oauth_router, prefix="/oauth")
+app.include_router(oauth_router, prefix="/auth")
 
 
 @app.get("/health")

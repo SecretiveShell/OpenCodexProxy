@@ -13,7 +13,8 @@ class OAuthConfig(BaseModel):
     client_id: str = "app_EMoamEEZ73f0CkXaXp7hrann"
     authorization_endpoint: str = "https://auth.openai.com/oauth/authorize"
     token_endpoint: str = "https://auth.openai.com/oauth/token"
-    scope: str = "openid offline_access"
+    redirect_uri: str = "http://localhost:1455/auth/callback"
+    scope: str = "openid profile email offline_access"
     refresh_window_seconds: int = 300
 
 

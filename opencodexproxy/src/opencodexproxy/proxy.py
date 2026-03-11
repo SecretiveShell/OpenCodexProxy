@@ -1,3 +1,5 @@
+import base64
+import json
 import os
 from collections.abc import Mapping
 
@@ -33,11 +35,31 @@ def _filtered_headers(headers: Mapping[str, str], *, include_host: bool) -> dict
 
 
 def _upstream_base_url() -> str:
-    upstream_base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
+    upstream_base_url = os.getenv("OPENAI_BASE_URL", "https://chatgpt.com/backend-api/codex").strip()
     return upstream_base_url
 
 
-async def _inject_auth_header(headers: dict[str, str]) -> None:
+def _base64url_decode(value: str) -> bytes:
+    padded = value + "=" * (-len(value) % 4)
+    return base64.urlsafe_b64decode(padded)
+
+
+def _parse_chatgpt_account_id(access_token: str) -> str | None:
+    try:
+        parts = access_token.split(".")
+        if len(parts) < 2:
+            return None
+        payload = json.loads(_base64url_decode(parts[1]))
+        auth_block = payload.get("https://api.openai.com/auth")
+        if not isinstance(auth_block, dict):
+            return None
+        account_id = auth_block.get("chatgpt_account_id")
+        return str(account_id) if account_id else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def _inject_auth_headers(headers: dict[str, str]) -> None:
     try:
         auth_token = await get_valid_access_token()
     except RuntimeError as exc:
@@ -51,9 +73,17 @@ async def _inject_auth_header(headers: dict[str, str]) -> None:
         return
 
     if auth_token.lower().startswith("bearer "):
+        access_token = auth_token[7:].strip()
         headers["authorization"] = auth_token
     else:
-        headers["authorization"] = f"Bearer {auth_token}"
+        access_token = auth_token.strip()
+        headers["authorization"] = f"Bearer {access_token}"
+
+    chatgpt_account_id = _parse_chatgpt_account_id(access_token)
+    if chatgpt_account_id:
+        headers["chatgpt-account-id"] = chatgpt_account_id
+
+    headers.setdefault("originator", os.getenv("OPENAI_ORIGINATOR", "opencodexproxy"))
 
 
 async def proxy_http_call(
@@ -73,7 +103,7 @@ async def proxy_http_call(
 
     body = await request.body()
     request_headers = _filtered_headers(request.headers, include_host=False)
-    await _inject_auth_header(request_headers)
+    await _inject_auth_headers(request_headers)
 
     client = httpx.AsyncClient(timeout=timeout, follow_redirects=False)
     request_to_upstream = client.build_request(

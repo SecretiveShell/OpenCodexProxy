@@ -5,11 +5,12 @@ services:
       dockerfile: Dockerfile
     container_name: opencodexproxy
     ports:
-      - "6795:8000"
+      - "1455:8000"
     environment:
       HOST: 0.0.0.0
       PORT: 8000
       SESSION_DATA_PATH: /app/opencodexproxy/data.json
+      OAUTH_REDIRECT_URI: http://localhost:1455/auth/callback
     volumes:
       - ./data.json:/app/opencodexproxy/data.json
     develop:
