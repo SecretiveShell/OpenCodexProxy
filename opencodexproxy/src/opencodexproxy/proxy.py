@@ -33,9 +33,7 @@ def _filtered_headers(headers: Mapping[str, str], *, include_host: bool) -> dict
 
 
 def _upstream_base_url() -> str:
-    upstream_base_url = os.getenv("UPSTREAM_BASE_URL", "").strip()
-    if not upstream_base_url:
-        raise HTTPException(status_code=500, detail="UPSTREAM_BASE_URL is not configured")
+    upstream_base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip()
     return upstream_base_url
 
 
