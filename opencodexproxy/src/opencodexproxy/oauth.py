@@ -8,8 +8,10 @@ import time
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+from starlette.responses import Response
 
 from opencodexproxy.session_data import get_session_data_store
 
@@ -165,17 +167,49 @@ def _resolve_redirect_uri(redirect_uri: str | None) -> str:
 _oauth_client = OAuthClient()
 
 
-@router.get("/login")
-def oauth_login(
-    redirect_uri: str | None = Query(default=None),
-    scope: str | None = Query(default=None),
-) -> dict[str, str]:
+def build_authorization_url(
+    *,
+    redirect_uri: str | None = None,
+    scope: str | None = None,
+) -> str:
     resolved_redirect_uri = _resolve_redirect_uri(redirect_uri)
     resolved_scope = scope or _default_scope()
-    authorization_url = _oauth_client.create_authorization_url(
+    return _oauth_client.create_authorization_url(
         redirect_uri=resolved_redirect_uri,
         scope=resolved_scope,
     )
+
+
+@router.get("/login")
+def oauth_login(
+    request: Request,
+    redirect_uri: str | None = Query(default=None),
+    scope: str | None = Query(default=None),
+) -> Response:
+    authorization_url = build_authorization_url(redirect_uri=redirect_uri, scope=scope)
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/html" in accept:
+        html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenCodexProxy OAuth Login</title>
+  <style>
+    body {{ font-family: ui-sans-serif, system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; }}
+    a.button {{ display: inline-block; padding: 10px 14px; background: #111827; color: #fff; text-decoration: none; border-radius: 8px; }}
+    code {{ display: block; margin-top: 14px; padding: 10px; background: #f3f4f6; border-radius: 6px; word-break: break-all; }}
+  </style>
+</head>
+<body>
+  <h1>OpenCodexProxy OAuth</h1>
+  <p>Click to authenticate with OpenAI:</p>
+  <p><a class="button" href="{authorization_url}">Continue to OpenAI Login</a></p>
+  <p>Direct URL:</p>
+  <code>{authorization_url}</code>
+</body>
+</html>"""
+        return HTMLResponse(content=html)
     return {"authorization_url": authorization_url}
 
 
