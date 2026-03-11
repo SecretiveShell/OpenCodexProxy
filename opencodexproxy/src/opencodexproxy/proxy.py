@@ -6,6 +6,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.background import BackgroundTask
 from starlette.responses import StreamingResponse
 
+from opencodexproxy.oauth import get_valid_access_token
+
 HOP_BY_HOP_HEADERS = {
     "connection",
     "keep-alive",
@@ -37,6 +39,25 @@ def _upstream_base_url() -> str:
     return upstream_base_url
 
 
+async def _inject_auth_header(headers: dict[str, str]) -> None:
+    try:
+        auth_token = await get_valid_access_token()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"Failed to load OAuth token: {exc}") from exc
+
+    if not auth_token:
+        return
+
+    if auth_token.lower().startswith("bearer "):
+        headers["authorization"] = auth_token
+    else:
+        headers["authorization"] = f"Bearer {auth_token}"
+
+
 async def proxy_http_call(
     request: Request,
     upstream_base_url: str,
@@ -54,6 +75,7 @@ async def proxy_http_call(
 
     body = await request.body()
     request_headers = _filtered_headers(request.headers, include_host=False)
+    await _inject_auth_header(request_headers)
 
     client = httpx.AsyncClient(timeout=timeout, follow_redirects=False)
     request_to_upstream = client.build_request(

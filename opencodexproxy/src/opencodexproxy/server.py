@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from opencodexproxy.oauth import router as oauth_router
 from opencodexproxy.proxy import router as proxy_router
 
 app = FastAPI(
@@ -10,6 +11,7 @@ app = FastAPI(
 )
 
 app.include_router(proxy_router, prefix="/v1")
+app.include_router(oauth_router, prefix="/oauth")
 
 
 @app.get("/health")

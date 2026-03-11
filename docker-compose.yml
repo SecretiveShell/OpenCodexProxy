@@ -9,6 +9,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8000
+      SESSION_DATA_PATH: /app/opencodexproxy/data.json
+    volumes:
+      - ./data.json:/app/opencodexproxy/data.json
     develop:
       watch:
         - action: sync+restart
